@@ -29,11 +29,12 @@ function doneIn(t,l){const td=today(),k=t.doneAt?dkey(t.doneAt):'';switch(l){
 function listStats(l){const a=G();let min=0,n=0;for(const t of Object.values(S.tasks)){if(l==='done'?!t.done:(t.done||!inList(t,l)))continue;n++;if(!t.done)min+=Math.max((t.est||0)-(a.tn[t.id]||0),0)*focusLen(t.projectId)}return{min,n}}
 
 /* ---------- render loop ---------- */
-let rq=false;
-function renderAll(){AG=null;if(rq)return;rq=true;requestAnimationFrame(()=>{rq=false;
+let rq=false,rqLiveOnly=true;
+// live=true: the per-minute refresh while the timer runs; it leaves Settings alone so open pickers and fields aren't disturbed
+function renderAll(live){AG=null;if(!live)rqLiveOnly=false;if(rq)return;rq=true;requestAnimationFrame(()=>{rq=false;
   try{renderSide();renderMain();renderClock(true);
     if(!$('#tv').hidden)renderTV();if(!$('#mini').hidden)renderMini();if(!$('#stats').hidden)renderStats();
-    if(!$('#settings').hidden&&!$('#settings').contains(document.activeElement))renderSettings();if(U.edit||!$('#detail').hidden)renderDetail()}catch(e){console.error(e)}})}
+    if(!rqLiveOnly&&!(window.__pickT&&Date.now()<window.__pickT)&&!$('#settings').hidden&&!$('#settings').contains(document.activeElement))renderSettings();rqLiveOnly=true;if(U.edit||!$('#detail').hidden)renderDetail()}catch(e){console.error(e)}})}
 
 /* ---------- sidebar ---------- */
 function renderSide(){if(document.activeElement&&document.activeElement.closest('#side .pform'))return;
@@ -121,7 +122,7 @@ function renderClock(force){const T=S.timer,c=clockInfo(),run=T.status==='runnin
   const title=run||T.status==='paused'?`${c.txt} · ${c.w?'Stopwatch':KIND[c.b.k].n}`:'Focus Grove';if(document.title!==title)document.title=title;
   if(force){const t=T.taskId&&S.tasks[T.taskId];$('#dName').innerHTML=`${esc(t?t.title:projOf(curPid()).name)}<small>${c.w?'Stopwatch':KIND[c.b.k].n}${T.status==='paused'?' · paused':''}</small>`}}
 let liveMin=-1;
-function tick(){checkReminders();const T=S.timer;if(T.status==='running'&&T.mode==='pomo'&&remaining()<=0)complete();if(T.status==='running'){const lm=Math.floor(elapsed()/60000);if(lm!==liveMin){liveMin=lm;renderAll()}}renderClock(false);musicSync()}
+function tick(){checkReminders();const T=S.timer;if(T.status==='running'&&T.mode==='pomo'&&remaining()<=0)complete();if(T.status==='running'){const lm=Math.floor(elapsed()/60000);if(lm!==liveMin){liveMin=lm;renderAll(true)}}renderClock(false);musicSync()}
 
 /* ---------- scenes ---------- */
 function rng(seed){let r=seed;return()=>(r=(r*16807)%2147483647)/2147483647}
@@ -273,3 +274,8 @@ document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return
   else if(k==='n'){e.preventDefault();OVS.forEach(o=>closeOv(o));$('#addIn').focus()}
   else if(k==='v')toggleMute();
   else if(k==='w'){if(S.settings.music.type==='off'){S.settings.music.type='brown';toast('Background sound: Brown noise')}else{S.settings.music.type='off';stopMusic(true);toast('Background sound off')}saveSettings();musicSync()}});
+
+/* while a file picker is open, keep the page that opened it in place */
+document.addEventListener('click',e=>{if(e.target.closest('label')&&e.target.closest('label').querySelector('input[type=file]'))window.__pickT=Date.now()+120000},true);
+document.addEventListener('change',e=>{if(e.target.type==='file')window.__pickT=0},true);
+window.addEventListener('focus',()=>{setTimeout(()=>{if(window.__pickT)window.__pickT=Date.now()+1500},300)});

@@ -1,4 +1,5 @@
 'use strict';
+const APP_VERSION='1.5.0';
 /* ---------- helpers ---------- */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -48,6 +49,7 @@ const dayStartTs=k=>kdate(k).getTime()+dsOff();
 /* ---------- storage: Claude account sync, with a local mirror ---------- */
 const LK='focus-grove-v1';
 function loadLocal(){try{let raw=null;if(window.FG_seed){try{raw=FG_seed()}catch(e){}}if(!raw)raw=localStorage.getItem(LK);const j=JSON.parse(raw||'null');if(j){S.settings=mergeSet(j.settings);Object.assign(S.timer,j.timer||{});S.tasks=j.tasks||{};S.projects=j.projects||{};S.sessions=j.sessions||{};if(j.dels&&window.FG_STANDALONE)S.dels=j.dels}}catch(e){}}
+function flushLocal(){clearTimeout(lsT);const j=JSON.stringify(S);try{localStorage.setItem(LK,j)}catch(e){}try{window.FG_mirror&&FG_mirror(j)}catch(e){}}
 let lsT;function saveLocal(){if(typeof ghDirty==='function')ghDirty();clearTimeout(lsT);lsT=setTimeout(()=>{const j=JSON.stringify(S);try{localStorage.setItem(LK,j)}catch(e){}try{window.FG_mirror&&FG_mirror(j)}catch(e){}},300)}
 let db=null,base=null,sync='wait';
 /* outbox: every change waits here until the server confirms it, survives reloads, and retries when back online */

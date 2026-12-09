@@ -12,7 +12,7 @@ let deskState='unavailable';
 function renderSettings(){if(!SD)SD=clone(S.settings);const P=U.setPage;
   const nav=[['timer','Timer setup','timer'],['look','Appearance','mini'],['sounds','Sounds','vol'],['keys','Shortcuts','key'],['app','App','grid']].map(([k,l,i])=>`<button class="nav${P===k?' on':''}" data-x="page" data-v="${k}">${icon(i)}<span class="n">${l}</span></button>`).join('');
   let body=P==='timer'?pgTimer():P==='look'?pgLook():P==='sounds'?pgSounds():P==='keys'?pgKeys():pgApp();
-  $('#settings').innerHTML=`<div class="set"><div class="snav"><div class="brand"><svg viewBox="0 0 24 24" class="logo"><use href="#i-tomato"/></svg>Focus Grove</div><div class="lab">SETTINGS</div>${nav}</div><div class="spage"><button class="ib xclose" data-x="close" aria-label="Close settings">${icon('x')}</button>${body}</div></div>`;
+  $('#settings').innerHTML=`<div class="set"><div class="snav"><div class="brand"><svg viewBox="0 0 24 24" class="logo"><use href="#i-tomato"/></svg>Focus Grove</div><div class="lab">SETTINGS</div>${nav}</div><div class="spage"><button class="ib xclose" data-x="close" aria-label="Close settings">${icon('x')}</button>${body}</div></div>`;bindFileInputs();
   if(P==='app'){refreshDesk();refreshUpd()}}
 
 function pgTimer(){const pid=U.setPid,r=rhythmFor(pid,SD),used=projList().filter(p=>(SD.prRhythm[p.id]||'default')===r.id).length;
@@ -64,7 +64,7 @@ function pgKeys(){const k=[['Space','Start or pause'],['S','Skip to the next blo
 function pgApp(){const s=S.settings,inApp=!!(desk&&desk.window);
   const perm=n=>deskPerm[n]||'unavailable';
   const pRow=(n,t,d)=>`<div class="sc"><div><div class="t">${t}</div><div class="d">${d}</div></div>${perm(n)==='granted'?'<span class="d" style="color:var(--leaf)">On</span>':perm(n)==='denied'?`<button class="btn sm" data-x="manage">Manage permissions</button>`:`<button class="btn sm" data-x="perm" data-v="${n}">Turn on</button>`}</div>`;
-  return `<h2>App</h2><div class="lab">DEVICES &amp; SYNC</div>${!IN_CLAUDE?ghCard()+`<div class="sg" style="margin-top:10px"><div class="sc"><div><div class="t">${window.FG_STANDALONE?'This app':'Install on your phone'}</div><div class="d">${window.FG_STANDALONE?'Focus Grove for Windows. Works offline and syncs through GitHub when online.':'On Android, open this page in Chrome, tap ⋮ › Add to Home screen (or Install app). It then opens like an app and works offline.'}</div></div></div></div>`:`
+  return `<h2>App</h2><div class="sc" style="margin-bottom:6px"><div><div class="t">Focus Grove ${APP_VERSION}</div><div class="d" id="verMsg">${window.FG_STANDALONE?'Windows app':IN_CLAUDE?'Running inside Claude':'Website and phone app'}</div></div>${!IN_CLAUDE&&!window.FG_STANDALONE?'<button class="btn sm" data-x="webupd">Check for updates</button>':''}</div><div class="lab">DEVICES &amp; SYNC</div>${!IN_CLAUDE?ghCard()+`<div class="sg" style="margin-top:10px"><div class="sc"><div><div class="t">${window.FG_STANDALONE?'This app':'Install on your phone'}</div><div class="d">${window.FG_STANDALONE?'Focus Grove for Windows. Works offline and syncs through GitHub when online.':'On Android, open this page in Chrome, tap ⋮ › Add to Home screen (or Install app). It then opens like an app and works offline.'}</div></div></div></div>`:`
   <div class="sc"><div><div class="t">Sync</div><div class="d">${window.FG_STANDALONE?(shellState.net==='signin'?'Sign in to Claude once and this app syncs with your account on all your devices. Until then, everything is saved on this PC.':'You are working offline. Everything is saved on this PC and syncs to your Claude account automatically as soon as you are back online.'):sync==='local'?'Not signed in, so everything stays in this browser only. Open this app while signed in to Claude to sync.':'Tasks, settings, history and the running timer are saved to your Claude account and stay in sync on every device where you open this app.'}</div></div>${window.FG_shell?`<span style="display:flex;gap:8px;align-items:center"><span class="sync" data-s="${sync}"><i></i><b>${SYNC_TXT[sync]}</b></span><button class="btn sm${shellState.net==='signin'?' pri':''}" data-x="connect">${shellState.net==='signin'?'Sign in to Claude':'Connect now'}</button></span>`:`<span class="sync" data-s="${sync}"><i></i><b>${SYNC_TXT[sync]}</b></span>`}</div>
   <div class="sg" style="margin-top:10px"><div class="sc"><div><div class="t">${window.FG_STANDALONE?'This app':'Windows &amp; Linux app'}</div><div class="d" id="deskTxt">${window.FG_STANDALONE?'Focus Grove for Windows. Works offline and syncs with your account when online.':inApp?'You are in the installed app.':'Install from the Claude desktop app for its own window, tray icon and notifications.'}</div></div><span id="deskBtn"></span></div>
   ${window.FG_STANDALONE?'':`<div class="sc"><div><div class="t">Android</div><div class="d">Open this app’s link in the Claude app or in Chrome while signed in. In Chrome, use Add to Home screen for a one-tap icon.</div></div></div>`}</div>`}
@@ -74,7 +74,8 @@ function pgApp(){const s=S.settings,inApp=!!(desk&&desk.window);
   <div class="lab">LISTS &amp; GOALS</div><div class="sg"><div class="sc"><span class="t">Tasks list colour</span><div class="sw">${PALETTE.map(c=>`<button data-x="icol" data-v="${c}" class="${s.inboxColor===c?'on':''}" style="background:${c}" aria-label="Colour"></button>`).join('')}</div></div>
   <div class="sc"><span class="t">Daily focus goal (hours)</span><input class="inp" type="number" min="0.5" max="16" step="0.5" value="${s.goalH}" data-x="goalH" style="width:84px"></div>
   <div class="sc"><span class="t">Daily session goal</span><input class="inp" type="number" min="1" max="40" value="${s.goalN}" data-x="goalN" style="width:84px"></div></div>
-  <div class="lab">EXPORT</div><div class="sc"><div><div class="t">Download all your data</div><div class="d">An Excel workbook with focus hours by day, week, month and year, plus every session, task and project</div></div><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm pri" data-x="xlsx">${icon('dl')}Export to Excel</button><button class="btn sm" data-x="csv">CSV</button></span></div>
+  <div class="lab">EXPORT &amp; IMPORT</div><div class="sc"><div><div class="t">Download all your data</div><div class="d">An Excel workbook with focus hours by day, week, month and year, plus every session, task and project</div></div><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm pri" data-x="xlsx">${icon('dl')}Export to Excel</button><button class="btn sm" data-x="csv">CSV</button></span></div>
+  <div class="sc col" style="margin-top:10px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><div><div class="t">Import from Excel or CSV</div><div class="d">Bring back a Focus Grove export, or a task or session list from another app. You see what's new before anything is added, and nothing is duplicated.</div></div><label class="btn sm pri">${icon('dl')}Import file…<input type="file" accept=".xlsx,.xls,.xlsm,.ods,.csv,.tsv,.txt" hidden data-x="impfile"></label></div><div id="impPlan" class="impplan" hidden></div></div>
   <div class="lab">BACKUP</div><div class="sc"><div><div class="t">Copy or restore your data</div><div class="d">${Object.keys(S.tasks).length} tasks · ${Object.keys(S.sessions).length} sessions · ${Object.keys(S.projects).length} projects</div></div><span style="display:flex;gap:8px"><button class="btn sm" data-x="export">${icon('copy')}Copy as JSON</button><button class="btn sm" data-x="importShow">Import…</button></span></div>
   <div id="impBox" hidden class="sc col" style="margin-top:10px"><textarea class="inp" id="impTxt" rows="5" placeholder="Paste a backup copied from Focus Grove"></textarea><div style="display:flex;justify-content:flex-end"><button class="btn sm pri" data-x="import">Import and merge</button></div></div>
   <div class="sfoot"><span class="d">Usage statistics stay in your own account.</span><span class="sp"></span><button class="btn" data-x="reset">${U.resetArm?'Click again to reset settings':'Reset settings'}</button></div>`}
@@ -94,9 +95,17 @@ let updInfo=null;
 const fdt=t=>{if(!t)return'never';const d=new Date(t);return `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}, ${pad(d.getHours())}:${pad(d.getMinutes())}`};
 function updCard(){const i=updInfo;if(!i)return `<div class="sc" id="updCard"><div><div class="t">Automatic updates</div><div class="d">Loading…</div></div></div>`;
   const ver=i.using==='update'?`Updated ${fdt(i.updatedAt)}`:`Built-in version from ${fdt(i.builtAt)}`;
-  const btn=i.status==='ready'?`<button class="btn sm pri" data-x="updrestart">Restart to update</button>`:i.status==='signin'?`<button class="btn sm pri" data-x="updsignin">Sign in to Claude</button>`:'';
-  return `<div class="sc" id="updCard"><div><div class="t">Automatic updates</div><div class="d">${esc(ver)} · last checked ${esc(fdt(i.lastCheck))}</div><div class="d" style="margin-top:4px;color:${i.status==='error'?'#ff8a73':i.status==='ready'?'#7fd3a0':'var(--mut)'}">${esc(i.msg||'')}</div></div><span style="display:flex;gap:8px;flex-wrap:wrap">${btn}<button class="btn sm" data-x="updcheck"${i.status==='checking'?' disabled':''}>${i.status==='checking'?'Checking…':'Check now'}</button></span></div>`}
+  const btn=i.status==='ready'?`<button class="btn sm pri" data-x="${FG_updates.apply?'updapply':'updrestart'}">${FG_updates.apply?'Install now':'Restart to update'}</button>`:i.status==='signin'?`<button class="btn sm pri" data-x="updsignin">Sign in to Claude</button>`:'';
+  return `<div class="sc col" id="updCard"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><div><div class="t">Automatic updates</div><div class="d">Running ${APP_VERSION} · ${esc(ver)} · last checked ${esc(fdt(i.lastCheck))}</div><div class="d">From: ${i.site?esc(i.site):'not set yet (connect GitHub sync)'}${FG_updates.setSite?' · <button class="lnk" data-x="updsiteedit">change</button>':''}</div><div class="d" style="margin-top:4px;color:${i.status==='error'?'#ff8a73':i.status==='ready'?'#7fd3a0':'var(--mut)'}">${esc(i.msg||'')}</div></div><span style="display:flex;gap:8px;flex-wrap:wrap">${btn}<button class="btn sm" data-x="updcheck"${i.status==='checking'?' disabled':''}>${i.status==='checking'?'Checking…':'Check now'}</button></span></div><div id="updSite" hidden style="margin-top:10px"><div style="display:flex;gap:8px;flex-wrap:wrap"><input class="inp" id="updSiteIn" value="${esc(i.site||'')}" placeholder="https://your-username.github.io/focus-grove/" style="flex:1;min-width:240px"><button class="btn sm pri" data-x="updsitesave">Save</button></div><div class="d" style="margin-top:4px">The address of your Focus Grove website on GitHub Pages.</div></div></div>`}
 async function refreshUpd(){if(!window.FG_updates)return;try{updInfo=await FG_updates.info()}catch(e){}const el=$('#updCard');if(el)el.outerHTML=updCard()}
+/* phone / website: check the site for a newer version and reload into it */
+async function webUpdateCheck(btn){const msg=$('#verMsg');btn.disabled=true;btn.textContent='Checking…';
+  try{const r=await fetch('files.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(r.status);const j=await r.json();
+    const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(reg)await reg.update().catch(()=>{});
+    if(j.version&&j.version!==APP_VERSION){msg.textContent=`Version ${j.version} is available.`;btn.disabled=false;btn.textContent='Update now';btn.dataset.x='webreload';btn.classList.add('pri')}
+    else{msg.textContent='You have the latest version.';btn.disabled=false;btn.textContent='Check for updates'}}
+  catch(e){msg.textContent='Could not check right now. Are you online?';btn.disabled=false;btn.textContent='Check for updates'}}
+async function webReload(){try{if(window.caches){for(const k of await caches.keys())await caches.delete(k)}}catch(e){}location.reload()}
 async function refreshDesk(){const el=$('#deskBtn');if(!el)return;if(!desk||!desk.install||desk.window){el.innerHTML='';return}
   try{deskState=await desk.install.state()}catch(e){deskState='unavailable'}
   const el2=$('#deskBtn');if(!el2)return;
@@ -138,12 +147,19 @@ $('#settings').addEventListener('click',e=>{const b=e.target.closest('[data-x]')
     case'updcheck':if(window.FG_updates){updInfo=Object.assign({},updInfo||{},{status:'checking',msg:'Checking for updates…'});$('#updCard').outerHTML=updCard();FG_updates.check().then(i=>{updInfo=i;const el=$('#updCard');if(el)el.outerHTML=updCard()})}return;
     case'updsignin':case'connect':window.FG_shell?FG_shell.connect(x==='updsignin'||shellState.net==='signin'):window.FG_updates&&FG_updates.signIn();return;
     case'updrestart':window.FG_updates&&FG_updates.restart();return;
+    case'updapply':flushLocal();FG_updates.apply();return;
+    case'updsiteedit':$('#updSite').hidden=!$('#updSite').hidden;return;
+    case'updsitesave':FG_updates.setSite($('#updSiteIn').value).then(ok=>{toast(ok?'Update address saved. Checking now…':'That address doesn\'t look right. It should start with https://');if(ok)setTimeout(refreshUpd,4000)});return;
     case'ghconnect':{const err=$('#ghErr');err.textContent='';b.disabled=true;b.textContent='Connecting…';
       ghConnect($('#ghOwner').value,$('#ghRepo').value,$('#ghToken').value).then(()=>renderSettings()).catch(e=>{err.textContent=e.message;b.disabled=false;b.textContent='Connect'});return}
     case'ghsync':ghSync();return;
     case'ghtoken':$('#ghTok').hidden=!$('#ghTok').hidden;return;
     case'ghtoksave':{const t=$('#ghNewTok').value.trim();if(t.length<20){toast('Paste the new token first');return}ghConnect(gh.owner,gh.repo,t).then(()=>renderSettings()).catch(e=>toast(e.message));return}
     case'ghoff':if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Click again to disconnect';return}ghDisconnect();toast('GitHub sync is off on this device. Your data stays here and in the repository.');break;
+    case'impcancel':pendingPlan=null;$('#impPlan').hidden=true;return;
+    case'impgo':applyImport();return;
+    case'webupd':webUpdateCheck(b);return;
+    case'webreload':webReload();return;
     case'xlsx':exportExcel(b);return;
     case'csv':exportCSV();return;
     case'icol':S.settings.inboxColor=v;saveSettings();break;
@@ -157,7 +173,8 @@ $('#settings').addEventListener('click',e=>{const b=e.target.closest('[data-x]')
     default:return}
   renderSettings()});
 $('#settings').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.blk[data-i]'))e.target.click()});
-$('#settings').addEventListener('change',e=>{const t=e.target,x=t.dataset.x;if(!x)return;let r;
+$('#settings').addEventListener('change',onSettingsChange);
+function onSettingsChange(e){const t=e.target,x=t.dataset.x;if(!x)return;if(t.type==='file'&&e.type!=='direct')return;let r;
   switch(x){
     case'pid':U.setPid=t.value;U.selBlk=-1;break;
     case'rid':if(t.value==='__new'){const n={id:'r'+uid(),name:'New rhythm',blocks:[{k:'f',m:25},{k:'b',m:5},{k:'f',m:25},{k:'b',m:5},{k:'f',m:25},{k:'l',m:15}]};SD.rhythms.push(n);SD.prRhythm[U.setPid]=n.id}else SD.prRhythm[U.setPid]=t.value;U.selBlk=-1;break;
@@ -172,6 +189,7 @@ $('#settings').addEventListener('change',e=>{const t=e.target,x=t.dataset.x;if(!
     case'mwhen':S.settings.music.when=t.value;saveSettings();break;
     case'morder':S.settings.music.order=t.value;saveSettings();break;
     case'mfiles':mFiles=[...t.files];mIdx=0;if(mFiles.length){S.settings.music.type='files';saveSettings();toast(`${mFiles.length} track${mFiles.length>1?'s':''} ready for this session`)}break;
+    case'impfile':if(t.files[0])startImport(t.files[0]);t.value='';return;
     case'sndup':addSound(t.files[0]);t.value='';return;
     case'bgup':addBgImage(t.files[0],t.dataset.t);t.value='';return;
     case'bgdim':S.settings[t.dataset.t==='full'?'bgFullDim':'bgMiniDim']=+t.value;saveSettings();applyScene();break;
@@ -179,7 +197,9 @@ $('#settings').addEventListener('change',e=>{const t=e.target,x=t.dataset.x;if(!
     case'goalH':S.settings.goalH=clamp(+t.value||3,.5,16);saveSettings();break;
     case'goalN':S.settings.goalN=clamp(parseInt(t.value)||12,1,40);saveSettings();break;
     default:return}
-  t.blur&&t.blur();renderSettings()});
+  t.blur&&t.blur();renderSettings()}
+/* file inputs get their own handler, so a file chosen in a picker still arrives if the page redrew meanwhile */
+function bindFileInputs(){for(const i of $$('#settings input[type=file]'))i.onchange=ev=>onSettingsChange({target:ev.target,type:'direct'})}
 $('#settings').addEventListener('input',e=>{const t=e.target;if(t.dataset.x==='svol'){S.settings.sound.vol=+t.value;musicVol();const l=$('#svl');if(l)l.textContent=Math.round(t.value*100)+'%'}if(t.dataset.x==='mvol'){S.settings.music.vol=+t.value;musicVol();const l=$('#mvl');if(l)l.textContent=Math.round(t.value*100)+'%'}});
 /* drag a block's handle to change its duration */
 $('#settings').addEventListener('pointerdown',e=>{const hd=e.target.closest('.hd');if(!hd)return;e.preventDefault();e.stopPropagation();const i=+hd.dataset.i,r=curR(),el=hd.parentNode,x0=e.clientX,m0=r.blocks[i].m;let moved=false;
@@ -193,10 +213,16 @@ $('#settings').addEventListener('click',e=>{if(e.target.closest('.hd'))e.stopPro
 loadLocal();applyScene();buildRing();renderEst();renderAll();
 try{window.FG_bootOk&&window.FG_bootOk()}catch(e){}
 ghInit();
-if(!IN_CLAUDE&&!window.FG_STANDALONE&&location.protocol==='https:'&&'serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+if(!IN_CLAUDE&&!window.FG_STANDALONE&&location.protocol==='https:'&&'serviceWorker' in navigator){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{})}
 if(window.FG_shell){FG_shell.onChange(st=>{shellState=st;if(sync==='local')setSync('local');if(!$('#settings').hidden&&U.setPage==='app'&&!$('#settings').contains(document.activeElement))renderSettings()});FG_shell.state().then(st=>{if(st){shellState=st;if(sync==='local')setSync('local')}}).catch(()=>{});
   $('#sync').style.cursor='pointer';$('#sync').addEventListener('click',()=>{if(shellState.net==='signin')FG_shell.connect(true);else if(shellState.net!=='connecting')FG_shell.connect(false)})}
-if(window.FG_updates){FG_updates.onChange(i=>{updInfo=i;if(i.status==='ready')toast('A Focus Grove update is ready','Restart',()=>FG_updates.restart());const el=$('#updCard');if(el)el.outerHTML=updCard()})}
+if(window.FG_updates){
+  // install a downloaded update by itself, as soon as the timer isn't running
+  let applyWanted=false;const tryApply=()=>{if(!applyWanted||S.timer.status==='running'||!FG_updates.apply)return;applyWanted=false;toast('Installing the Focus Grove update…');flushLocal();setTimeout(()=>FG_updates.apply(),1200)};
+  FG_updates.onChange(i=>{updInfo=i;if(i.status==='ready'){if(FG_updates.apply){applyWanted=true;if(S.timer.status==='running')toast('An update is ready. It installs when the timer stops.');tryApply()}else toast('A Focus Grove update is ready','Restart',()=>FG_updates.restart())}const el=$('#updCard');if(el)el.outerHTML=updCard()});
+  setInterval(tryApply,15000);
+  FG_updates.info().then(i=>{if(i&&i.readyPath&&FG_updates.apply){applyWanted=true;tryApply()}}).catch(()=>{});
+}
 setInterval(tick,250);
 setTimeout(()=>{connect();initDesktop()},0);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderAll()});
