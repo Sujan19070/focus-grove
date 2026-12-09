@@ -119,7 +119,7 @@ $('#stats').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if
   else if(s==='seg'){U[b.dataset.k]=b.dataset.v;U[b.dataset.o]=0}
   else if(s==='nav')U[b.dataset.k]=Math.max(0,U[b.dataset.k]+ +b.dataset.v);
   else if(s==='tasks')U.showTasks=!U.showTasks;
-  else if(s==='undone'){const t=S.tasks[b.dataset.id];if(t)put('tasks',Object.assign({},t,{done:false,doneAt:null}));return}
+  else if(s==='undone'){setDone(b.dataset.id,false,true);return}
   renderStats()});
 $('#stats').addEventListener('change',e=>{const s=e.target.dataset.s;if(s==='goal'){S.settings.goalH=+e.target.value;saveSettings()}
   else if(s==='goalH'){S.settings.goalH=clamp(+e.target.value||3,.5,16);saveSettings()}else if(s==='goalN'){S.settings.goalN=clamp(parseInt(e.target.value)||12,1,40);saveSettings()}
@@ -153,7 +153,7 @@ function exportRows(){const a=G(),gr=garden(a),td=today(),s=S.settings;
   const monthly=[['Month','Year','Month number',...tail]].concat([...group(k=>k.slice(0,7))].map(([ym,ks])=>{const[y,m]=ym.split('-').map(Number);return[`${FULLM[m-1]} ${y}`,y,m,...roll(ks)]}));
   const yearly=[['Year',...tail]].concat([...group(k=>k.slice(0,4))].map(([y,ks])=>[y,...roll(ks)]));
   const sessions=[['Date','Start','End','Minutes','Task','Project']].concat(sess.map(x=>[dkey(x.start),dt(x.start),dt(x.end),+(+x.min).toFixed(2),x.taskId?(S.tasks[x.taskId]?S.tasks[x.taskId].title:'(deleted task)'):'',projOf(x.projectId).name]));
-  const taskRows=[['Task','Project','Due date','Estimated pomodoros','Pomodoros done','Focus minutes','Status','Completed at','Created','Note']].concat(tasks.map(t=>[t.title,projOf(t.projectId).name,t.due||'',t.est||0,a.tn[t.id]||0,Math.round(a.tmin[t.id]||0),t.done?'Done':'Open',dt(t.doneAt),dt(t.created),t.note||'']));
+  const taskRows=[['Task','Project','Due date','Repeat','Priority','Tags','Subtasks done','Estimated pomodoros','Pomodoros done','Focus minutes','Status','Completed at','Created','Note']].concat(tasks.map(t=>[t.title,projOf(t.projectId).name,t.due||'',t.repeat?repeatLabel(t.repeat):'',['','Low','Medium','High'][t.prio|0],(t.tags||[]).map(g=>'#'+g).join(' '),(t.subs||[]).length?`${t.subs.filter(x=>x.done).length}/${t.subs.length}`:'',t.est||0,a.tn[t.id]||0,Math.round(a.tmin[t.id]||0),t.done?'Done':'Open',dt(t.doneAt),dt(t.created),t.note||'']));
   const pm={};for(const x of sess){const p=x.projectId||'inbox';pm[p]=(pm[p]||0)+(+x.min||0)}
   const projects=[['Project','Colour','Rhythm','Open tasks','Completed tasks','Focus hours']].concat(projList().map(p=>[p.name,p.color,rhythmFor(p.id).name,tasks.filter(t=>(t.projectId||'inbox')===p.id&&!t.done).length,tasks.filter(t=>(t.projectId||'inbox')===p.id&&t.done).length,+((pm[p.id]||0)/60).toFixed(2)]));
   const rh=[['Rhythm','Block','Type','Minutes']];for(const r of s.rhythms)r.blocks.forEach((b,i)=>rh.push([r.name,i+1,KIND[b.k].n,b.m]));

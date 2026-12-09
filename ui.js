@@ -33,7 +33,7 @@ let rq=false;
 function renderAll(){AG=null;if(rq)return;rq=true;requestAnimationFrame(()=>{rq=false;
   try{renderSide();renderMain();renderClock(true);
     if(!$('#tv').hidden)renderTV();if(!$('#mini').hidden)renderMini();if(!$('#stats').hidden)renderStats();
-    if(!$('#settings').hidden&&!$('#settings').contains(document.activeElement))renderSettings()}catch(e){console.error(e)}})}
+    if(!$('#settings').hidden&&!$('#settings').contains(document.activeElement))renderSettings();if(U.edit||!$('#detail').hidden)renderDetail()}catch(e){console.error(e)}})}
 
 /* ---------- sidebar ---------- */
 function renderSide(){if(document.activeElement&&document.activeElement.closest('#side .pform'))return;
@@ -51,7 +51,7 @@ $('#side').addEventListener('click',e=>{
     if(pa.dataset.pa==='del'){if(!U.pdelArm){U.pdelArm=true;pa.textContent='Confirm delete';return}
       for(const t of Object.values(S.tasks))if(t.projectId===id)put('tasks',Object.assign({},t,{projectId:'inbox'}));
       del('projects',id);if(U.list===id)U.list='today';U.formPid=null;document.activeElement.blur();toast('Project deleted. Its tasks moved to Tasks.');return}}
-  const n=e.target.closest('[data-l]');if(n&&!e.target.closest('form')){U.list=n.dataset.l;U.q='';$('#q').value='';U.edit=null;U.side=false;$('#side').classList.remove('open');renderAll()}});
+  const n=e.target.closest('[data-l]');if(n&&!e.target.closest('form')){U.list=n.dataset.l;U.q='';$('#q').value='';if(U.edit)closeDetail();U.side=false;$('#side').classList.remove('open');renderAll()}});
 $('#side').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('div[data-l]'))e.target.click()});
 $('#side').addEventListener('submit',e=>{e.preventDefault();const f=e.target,n=f.n.value.trim();if(!n)return;const id=f.dataset.pid;
   const p=id==='new'?{id:'p'+uid(),name:n,color:U.formColor,created:Date.now()}:Object.assign({},S.projects[id],{name:n,color:U.formColor});
@@ -74,17 +74,16 @@ $('#addF').addEventListener('submit',e=>{e.preventDefault();const v=$('#addIn').
 function dueLabel(t){const td=today();if(t.done)return t.doneAt?(dkey(t.doneAt)===td?'Today':fmtShort(dkey(t.doneAt))):'';if(!t.due)return'';return t.due===td?'Today':t.due===addDays(td,1)?'Tomorrow':t.due===addDays(td,-1)?'Yesterday':fmtShort(t.due)}
 function taskRow(t,a){const n=a.tn[t.id]||0,p=projOf(t.projectId),late=!t.done&&t.due&&t.due<today();
   const tom=t.est?`<span>${icon('tomato')}${n}/${t.est}</span>`:(n?`<span>${icon('tomato')}${n}</span>`:'');
-  const showP=U.q||DATE_LISTS.includes(U.list);
-  return `<div class="task${t.done?' done':''}${S.timer.taskId===t.id?' cur':''}" data-id="${esc(t.id)}"><button class="chk" data-a="done" aria-label="${t.done?'Mark as not done':'Complete task'}">${t.done?icon('tick'):''}</button>${t.done?'':`<button class="playb" data-a="play" aria-label="Start focus on this task">${icon('play')}</button>`}<div class="tt" data-a="edit" role="button" tabindex="0"><div class="tn">${esc(t.title)}</div><div class="tm">${tom}${showP?`<span class="pj"><i style="background:${esc(p.color)}"></i>${esc(p.name)}</span>`:''}${a.tmin[t.id]?`<span class="pj">${fmtHM(a.tmin[t.id])}</span>`:''}${t.note?`<span class="pj">${icon('edit')}note</span>`:''}</div></div><span class="due${late?' late':''}">${esc(dueLabel(t))}</span></div>${U.edit===t.id?editPanel(t):''}`}
-function editPanel(t){return `<div class="edit" data-id="${esc(t.id)}"><label class="full">Task<input class="inp" data-f="title" value="${esc(t.title)}" maxlength="200"></label><label>Project<select class="inp" data-f="projectId">${projList().map(p=>`<option value="${esc(p.id)}"${(t.projectId||'inbox')===p.id?' selected':''}>${esc(p.name)}</option>`).join('')}</select></label><label>Due date<input class="inp" type="date" data-f="due" value="${esc(t.due||'')}"></label><label>Estimated pomodoros<input class="inp" type="number" min="0" max="99" data-f="est" value="${t.est||0}"></label><label class="full">Note<textarea class="inp" data-f="note" maxlength="2000">${esc(t.note||'')}</textarea></label><div class="full" style="display:flex;gap:8px;justify-content:flex-end"><button class="btn sm" data-a="del">${icon('trash')}Delete</button><button class="btn sm pri" data-a="close">Done</button></div></div>`}
-function renderMain(){const ae=document.activeElement;if(ae&&ae.closest&&ae.closest('#lists .edit'))return;
+  const showP=U.q||DATE_LISTS.includes(U.list),subs=t.subs||[],pc=[null,'#4a8af5','#e0a030','#e8553e'][t.prio|0];
+  return `<div class="task${t.done?' done':''}${S.timer.taskId===t.id?' cur':''}${U.edit===t.id?' sel':''}" data-id="${esc(t.id)}"${pc?` style="--pc:${pc}"`:''}><button class="chk" data-a="done" aria-label="${t.done?'Mark as not done':'Complete task'}">${t.done?icon('tick'):''}</button>${t.done?'':`<button class="playb" data-a="play" aria-label="Start focus on this task">${icon('play')}</button>`}<div class="tt" data-a="edit" role="button" tabindex="0"><div class="tn">${t.repeat?`<span class="rpt" title="${esc(repeatLabel(t.repeat))}">${icon('repeat')}</span>`:''}${esc(t.title)}</div><div class="tm">${tom}${showP?`<span class="pj"><i style="background:${esc(p.color)}"></i>${esc(p.name)}</span>`:''}${a.tmin[t.id]?`<span class="pj">${fmtHM(a.tmin[t.id])}</span>`:''}${subs.length?`<span class="pj">${icon('check')}${subs.filter(s=>s.done).length}/${subs.length}</span>`:''}${t.remind&&!t.done?`<span class="pj">${icon('bell')}${esc(t.remind)}</span>`:''}${(t.tags||[]).map(g=>`<span class="pj tg">#${esc(g)}</span>`).join('')}${t.note?`<span class="pj">${icon('edit')}note</span>`:''}</div></div>${pc?`<span class="pflag" style="color:${pc}">${icon('flag')}</span>`:''}<span class="due${late?' late':''}">${esc(dueLabel(t))}</span></div>`}
+function renderMain(){
   const l=U.list,td=today(),a=G();const name=U.q?`Search: “${U.q}”`:listName(l);
   $('#lTitle').textContent=name;$('#addIn').placeholder=`Add a task to “${DATE_LISTS.includes(l)?'Tasks':listName(l)}”, press Enter to save`;
   let open,done;const all=Object.values(S.tasks);
-  if(U.q){const q=U.q.toLowerCase();const f=all.filter(t=>(t.title||'').toLowerCase().includes(q)||(t.note||'').toLowerCase().includes(q));open=f.filter(t=>!t.done);done=f.filter(t=>t.done)}
+  if(U.q){const q=U.q.toLowerCase();const f=all.filter(t=>q.startsWith('#')?(t.tags||[]).some(g=>g.toLowerCase()===q.slice(1)):(t.title||'').toLowerCase().includes(q)||(t.note||'').toLowerCase().includes(q)||(t.tags||[]).some(g=>g.toLowerCase().includes(q)));open=f.filter(t=>!t.done);done=f.filter(t=>t.done)}
   else if(l==='done'){open=[];done=all.filter(t=>t.done)}
   else{open=all.filter(t=>!t.done&&inList(t,l));done=all.filter(t=>t.done&&doneIn(t,l))}
-  open.sort((x,y)=>(x.due||'9999').localeCompare(y.due||'9999')||(x.created||0)-(y.created||0));done.sort((x,y)=>(y.doneAt||0)-(x.doneAt||0));
+  open.sort((x,y)=>(x.due||'9999').localeCompare(y.due||'9999')||((y.prio|0)-(x.prio|0))||(x.created||0)-(y.created||0));done.sort((x,y)=>(y.doneAt||0)-(x.doneAt||0));
   const est=open.reduce((s,t)=>s+Math.max((t.est||0)-(a.tn[t.id]||0),0)*focusLen(t.projectId),0);
   const scope=new Set([...open,...done].map(t=>t.id));let el=0;
   if(['today','week','tomorrow','planned','done'].includes(l)&&!U.q)el=a.min[td]||0;else for(const s of allSessions())if(s.taskId&&scope.has(s.taskId)&&dkey(s.start)===td)el+=s.min;
@@ -100,15 +99,10 @@ function renderMain(){const ae=document.activeElement;if(ae&&ae.closest&&ae.clos
 $('#lists').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
   if(a==='tdone'){U.showDone=!U.showDone;renderMain();return}
   const row=b.closest('[data-id]'),id=row&&row.dataset.id,t=id&&S.tasks[id];if(!t)return;
-  if(a==='done'){const nt=Object.assign({},t,{done:!t.done,doneAt:t.done?null:Date.now()});put('tasks',nt);if(nt.done){playSound('tap');toast('Task completed','Undo',()=>put('tasks',Object.assign({},nt,{done:false,doneAt:null})))}}
+  if(a==='done'){setDone(id,!t.done)}
   else if(a==='play'){const T=S.timer;if(T.taskId!==id||T.status==='idle'){setTask(id);if(T.status==='idle')tStart()}openTV()}
-  else if(a==='edit'){U.edit=U.edit===id?null:id;renderMain();const i=U.edit&&$(`#lists .edit input`);i&&i.focus()}
-  else if(a==='close'){U.edit=null;document.activeElement.blur();renderMain()}
-  else if(a==='del'){const copy=clone(t);U.edit=null;document.activeElement.blur();del('tasks',id);if(S.timer.taskId===id){S.timer.taskId=null;saveTimer()}toast('Task deleted','Undo',()=>put('tasks',copy))}});
+  else if(a==='edit'){U.edit===id?closeDetail():openDetail(id)}});
 $('#lists').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.tt'))e.target.click()});
-$('#lists').addEventListener('change',e=>{const f=e.target.dataset.f;if(!f)return;const id=e.target.closest('.edit').dataset.id,t=S.tasks[id];if(!t)return;let v=e.target.value;
-  if(f==='est')v=clamp(parseInt(v)||0,0,99);if(f==='due')v=v||null;if(f==='title'){v=v.trim();if(!v)return}
-  S.tasks[id]=Object.assign({},t,{[f]:v});put('tasks',S.tasks[id])});
 
 /* ---------- live clock everywhere ---------- */
 let lastTick=-1;
@@ -127,7 +121,7 @@ function renderClock(force){const T=S.timer,c=clockInfo(),run=T.status==='runnin
   const title=run||T.status==='paused'?`${c.txt} · ${c.w?'Stopwatch':KIND[c.b.k].n}`:'Focus Grove';if(document.title!==title)document.title=title;
   if(force){const t=T.taskId&&S.tasks[T.taskId];$('#dName').innerHTML=`${esc(t?t.title:projOf(curPid()).name)}<small>${c.w?'Stopwatch':KIND[c.b.k].n}${T.status==='paused'?' · paused':''}</small>`}}
 let liveMin=-1;
-function tick(){const T=S.timer;if(T.status==='running'&&T.mode==='pomo'&&remaining()<=0)complete();if(T.status==='running'){const lm=Math.floor(elapsed()/60000);if(lm!==liveMin){liveMin=lm;renderAll()}}renderClock(false);musicSync()}
+function tick(){checkReminders();const T=S.timer;if(T.status==='running'&&T.mode==='pomo'&&remaining()<=0)complete();if(T.status==='running'){const lm=Math.floor(elapsed()/60000);if(lm!==liveMin){liveMin=lm;renderAll()}}renderClock(false);musicSync()}
 
 /* ---------- scenes ---------- */
 function rng(seed){let r=seed;return()=>(r=(r*16807)%2147483647)/2147483647}
@@ -207,7 +201,7 @@ $('#tv').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b
     case'pick':setTask(b.dataset.id);U.side=false;renderTV();break;
     case'pproj':T.taskId=null;T.projectId=b.dataset.id;saveTimer();U.side=false;break;
     case'untask':T.taskId=null;saveTimer();break;
-    case'tdone':{const t=S.tasks[T.taskId];if(t){put('tasks',Object.assign({},t,{done:!t.done,doneAt:t.done?null:Date.now()}));if(!t.done)toast('Task completed')}break}}});
+    case'tdone':if(T.taskId&&S.tasks[T.taskId])setDone(T.taskId,!S.tasks[T.taskId].done);break}});
 $('#tv').addEventListener('input',e=>{if(e.target.dataset.t==='nvol'){S.settings.music.vol=+e.target.value;musicVol();clearTimeout(window._nv);window._nv=setTimeout(saveSettings,500)}});
 function toggleMute(){S.settings.sound.on=!S.settings.sound.on;if(!S.settings.sound.on)stopMusic(true);else unlockAudio();musicVol();saveSettings();musicSync();toast(S.settings.sound.on?'Sound on':'All sound muted')}
 function toggleFull(){try{if(document.fullscreenElement)document.exitFullscreen();else{const p=$('#tv').requestFullscreen();p&&p.catch&&p.catch(()=>toast('Fullscreen is not allowed in this view'))}}catch(e){toast('Fullscreen is not allowed in this view')}}
@@ -271,7 +265,7 @@ document.addEventListener('click',e=>{const g=e.target.closest('[data-g]');if(!g
 $('#dock').addEventListener('click',e=>{if(e.target.closest('#dPP')){tToggle();return}openTV()});
 $('#dock').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target===$('#dock'))openTV()});
 document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const inField=e.target.closest&&e.target.closest('input,textarea,select,[contenteditable]');
-  if(e.key==='Escape'){if(inField){e.target.blur();return}const top=OVS.find(o=>!$('#'+o).hidden);if(top){top==='mini'?closeMini():closeOv(top);renderAll()}else if(U.edit){U.edit=null;renderMain()}return}
+  if(e.key==='Escape'){if(inField){e.target.blur();return}const top=OVS.find(o=>!$('#'+o).hidden);if(top){top==='mini'?closeMini():closeOv(top);renderAll()}else if(U.edit){closeDetail()}return}
   if(inField)return;const k=e.key.toLowerCase();
   if(e.key===' '&&!e.target.closest('button')){e.preventDefault();tToggle()}
   else if(k==='s')tSkip();else if(k==='x')tStop();else if(k==='t')openTV();else if(k==='m')$('#mini').hidden?openMini():closeMini();
