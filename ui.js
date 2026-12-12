@@ -117,7 +117,7 @@ function renderClock(force){const T=S.timer,c=clockInfo(),run=T.status==='runnin
   $('#dNum').textContent=T.status==='idle'&&!c.w?c.b.m:mins;
   $('#dock').classList.toggle('run',run);
   const ic=run?'pause':'play';const u=$('#dPP use');if(u.getAttribute('href')!=='#i-'+ic)u.setAttribute('href','#i-'+ic);
-  const mt=$('#mTime');if(mt&&mt.textContent!==c.txt)mt.textContent=c.txt;
+  const mt=$('#mTime');if(mt&&mt.textContent!==c.txt){mt.textContent=c.txt;mt.classList.toggle('long',c.txt.length>5)}
   if(!$('#mini').hidden){if(S.settings.miniStyle==='analog')updAnalog(c,force);else if(S.settings.miniStyle==='flip')updFlip(c,false);else if(S.settings.miniStyle==='simple')updSimple(c)}const mp=$('#mPlay use');if(mp&&mp.getAttribute('href')!=='#i-'+ic)mp.setAttribute('href','#i-'+ic);
   const title=run||T.status==='paused'?`${c.txt} · ${c.w?'Stopwatch':KIND[c.b.k].n}`:'Focus Grove';if(document.title!==title)document.title=title;
   if(force){const t=T.taskId&&S.tasks[T.taskId];$('#dName').innerHTML=`${esc(t?t.title:projOf(curPid()).name)}<small>${c.w?'Stopwatch':KIND[c.b.k].n}${T.status==='paused'?' · paused':''}</small>`}}
@@ -216,8 +216,8 @@ function renderMini(){applyScene();$('#mini').classList.remove('mtop');if(S.sett
   $('#mcard').innerHTML=`<div class="mh"><svg viewBox="0 0 24 24" class="logo"><use href="#i-tomato"/></svg><span class="streak" title="Days of streak">${icon('flame')}${streak(a)}</span><span class="sp"></span><button class="ib" data-m="more" aria-label="Style and background" title="Style and background">${icon('dial')}</button><button class="ib" data-m="close" aria-label="Back to full app">${icon('x')}</button></div>${aMenu?miniMenu(c):''}
   <div class="mlab">ACTIVITY</div><div class="mrow"><select id="mSel" aria-label="Activity"><optgroup label="Projects">${projList().map(p=>`<option value="p:${esc(p.id)}">${esc(p.name)}</option>`).join('')}</optgroup>${open.length?`<optgroup label="Today's tasks">${open.map(t=>`<option value="t:${esc(t.id)}">${esc(t.title)}</option>`).join('')}</optgroup>`:''}</select><button class="gbtn" data-m="goals" aria-label="Goals" title="Goals">${icon('target')}</button></div>
   <div class="pills"><span class="pill ${kc}"><i></i>${c.w?'STOPWATCH':KIND[kc].n.toUpperCase()}</span><span class="pill g"><i></i>GOAL · ${a.n[td]||0}/${S.settings.goalN}</span></div>
-  <div class="mbot"><div class="mtime" id="mTime">${c.txt}</div><button class="ib" data-m="settings" aria-label="Settings">${icon('gear')}</button><button class="ib" data-m="stats" aria-label="Reports">${icon('chart')}</button><button class="ib" data-m="tv" aria-label="Full timer">${icon('mini')}</button><button class="mplay" id="mPlay" data-m="play" aria-label="Start or pause"><svg class="i"><use href="#i-${T.status==='running'?'pause':'play'}"/></svg></button></div>`;
-  $('#mSel').value=val}
+  <div class="mbot"><div class="mtime${c.txt.length>5?' long':''}" id="mTime">${c.txt}</div><button class="ib" data-m="settings" aria-label="Settings">${icon('gear')}</button><button class="ib" data-m="stats" aria-label="Reports">${icon('chart')}</button><button class="ib" data-m="tv" aria-label="Full timer">${icon('mini')}</button><button class="mplay" id="mPlay" data-m="play" aria-label="Start or pause"><svg class="i"><use href="#i-${T.status==='running'?'pause':'play'}"/></svg></button></div>`;
+  $('#mSel').value=val;$('#mini').classList.toggle('mtop',aMenu);if(simTall!==aMenu){simTall=aMenu;placeWin(true)}}
 
 /* analog mini timer */
 let aMenu=false;
