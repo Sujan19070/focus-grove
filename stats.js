@@ -60,11 +60,18 @@ function statOverview(a){const td=today(),ws=weekStart(td),all=Object.values(S.t
   h+=`<div class="row2">${donutCard(a)}${goalCard(a)}</div>`;return h}
 
 function recordsCard(){const td=today(),end=addDays(td,-U.rp*14),off=dsOff()/36e5;const rows=[];for(let i=0;i<14;i++){const k=addDays(end,-i);rows.push({k,d0:dayStartTs(k)})}
-  const lo=rows[13].d0,hi=rows[0].d0+DAY;const ss=allSessions().filter(s=>s.start>=lo&&s.start<hi);
+  const lo=rows[13].d0,hi=rows[0].d0+DAY;
+  // the stretches the timer really ran; older sessions without that detail show their focus minutes ending when the block ended
+  const partsOf=s=>(s.parts&&s.parts.length?s.parts:[[Math.max(s.start,s.end-(+s.min||0)*60000),s.end]]);
+  const ss=allSessions().filter(s=>s.end>=lo&&s.start<hi);
+  const hm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
   let lab='';for(let hh=0;hh<24;hh+=2)lab+=`<span style="left:${hh/24*100}%">${(hh+off)%24|0}:${pad(Math.round(((hh+off)%1)*60))}</span>`;
   let g=`<div></div><div class="rh">${lab}</div>`;
-  for(const r of rows){const label=r.k===td?'Today':r.k===addDays(td,-1)?'Yesterday':fmtShort(r.k);
-    const bl=ss.filter(s=>s.start>=r.d0&&s.start<r.d0+DAY).map(s=>{const l=(s.start-r.d0)/DAY*100,w=Math.max((Math.min(s.end,r.d0+DAY)-s.start)/DAY*100,.25);const p=projOf(s.projectId),t=s.taskId&&S.tasks[s.taskId];return `<i style="left:${l.toFixed(2)}%;width:${w.toFixed(2)}%;background:${esc(p.color)}${s.live?';opacity:.55;outline:1px dashed #fff8':''}" title="${esc((s.live?'In progress · ':'')+(t?t.title:p.name)+' · '+fmtHM(s.min)+' · '+new Date(s.start).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}))}"></i>`}).join('');
+  for(const r of rows){const label=r.k===td?'Today':r.k===addDays(td,-1)?'Yesterday':fmtShort(r.k),r1=r.d0+DAY;let bl='';
+    for(const s of ss){const p=projOf(s.projectId),t=s.taskId&&S.tasks[s.taskId];
+      for(const [a,b] of partsOf(s)){const x=Math.max(a,r.d0),y=Math.min(b,r1);if(y<=x)continue;
+        const l=(x-r.d0)/DAY*100,w=Math.max((y-x)/DAY*100,.25);
+        bl+=`<i style="left:${l.toFixed(2)}%;width:${w.toFixed(2)}%;background:${esc(p.color)}${s.live?';opacity:.55;outline:1px dashed #fff8':''}" title="${esc((s.live?'In progress · ':'')+(t?t.title:p.name)+' · '+hm(a)+'–'+hm(b)+' · '+fmtHM((b-a)/60000))}"></i>`}}
     g+=`<div class="rl">${label}</div><div class="rt">${bl}</div>`}
   return `<div class="card"><div class="chd"><h3>Pomodoro Records</h3>${navH('rp',U.rp?`${fmtShort(rows[13].k)} – ${fmtShort(rows[0].k)}`:'Last 14 days')}</div><div class="rec"><div class="recg">${g}</div></div></div>`}
 

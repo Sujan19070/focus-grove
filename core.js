@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION='1.5.2';
+const APP_VERSION='1.5.3';
 /* ---------- helpers ---------- */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -111,17 +111,19 @@ const focusLen=pid=>{const f=rhythmFor(pid||'inbox').blocks.find(b=>b.k==='f');r
 const elapsed=()=>{const T=S.timer;return(T.acc||0)+(T.status==='running'?Date.now()-T.startedAt:0)};
 const remaining=()=>block().m*60000-elapsed();
 function tStart(){const T=S.timer;unlockAudio();if(T.status==='running')return;const now=Date.now();
-  if(T.status==='idle'){T.blockStart=now;T.acc=0;playSound(S.settings.sound.start)}
+  if(T.status==='idle'){T.blockStart=now;T.acc=0;T.runs=[];playSound(S.settings.sound.start)}
   T.startedAt=now;T.status='running';saveTimer()}
-function tPause(){const T=S.timer;if(T.status!=='running')return;T.acc+=Date.now()-T.startedAt;T.status='paused';saveTimer()}
+/* the stretches the timer actually ran in this block, so pauses don't count as focus in the records */
+function runParts(endTs){const T=S.timer,p=(T.runs||[]).map(x=>[x[0],x[1]]);if(T.status==='running')p.push([T.startedAt,Math.max(T.startedAt,endTs)]);return p.filter(x=>x[1]-x[0]>=1000)}
+function tPause(){const T=S.timer;if(T.status!=='running')return;const now=Date.now();T.acc+=now-T.startedAt;T.runs=(T.runs||[]).concat([[T.startedAt,now]]);T.status='paused';saveTimer()}
 function tToggle(){S.timer.status==='running'?tPause():tStart()}
 function tStop(){const T=S.timer;if(T.status==='idle')return;
   if(T.mode==='watch'||block().k==='f'){const e=elapsed();if(e>=60000){logSession(T.blockStart||Date.now()-e,Date.now(),e);toast(`Logged ${fmtHM(e/60000)} of focus`)}else toast('Under a minute, so nothing was logged')}
-  T.status='idle';T.acc=0;playSound(S.settings.sound.stop);saveTimer()}
+  T.status='idle';T.acc=0;T.runs=[];playSound(S.settings.sound.stop);saveTimer()}
 function tSkip(){const T=S.timer;if(T.mode==='watch')return tStop();
   if(block().k==='f'&&T.status!=='idle'){const e=elapsed();if(e>=60000)logSession(T.blockStart,Date.now(),e)}
   advance(Date.now(),false);playSound(S.settings.sound.stop)}
-function advance(at,natural){const T=S.timer,r=rhythm();T.idx=(T.idx+1)%r.blocks.length;const wrapped=T.idx===0;T.acc=0;
+function advance(at,natural){const T=S.timer,r=rhythm();T.idx=(T.idx+1)%r.blocks.length;const wrapped=T.idx===0;T.acc=0;T.runs=[];
   const nb=r.blocks[T.idx]||r.blocks[0],auto=natural&&(nb.k==='f'?!!S.settings.autoStart:!!S.settings.autoBreak);
   if(auto){T.status='running';T.startedAt=at;T.blockStart=at}else T.status='idle';
   saveTimer();return wrapped}
@@ -134,10 +136,10 @@ function complete(){const T=S.timer,b=block();const end=T.startedAt+(b.m*60000-T
   const go=T.status==='running';
   notify(b.k==='f'?(go?`Focus session done. Your ${nx.m}-minute ${KIND[nx.k].n.toLowerCase()} has started.`:`Focus session done. Next: ${KIND[nx.k].n.toLowerCase()} (${nx.m} min).`):(go?`${KIND[b.k].n} is over. ${nx.m} minutes of ${KIND[nx.k].n.toLowerCase()} started.`:`${KIND[b.k].n} is over. Ready for ${nx.m} minutes of focus?`))}
 function liveSession(){const T=S.timer;if(T.status==='idle'||!(T.mode==='watch'||block().k==='f'))return null;const e=elapsed();if(e<1000)return null;const now=Date.now();
-  return{id:'live',start:T.blockStart||now-e,end:now,min:e/60000,taskId:T.taskId&&S.tasks[T.taskId]?T.taskId:null,projectId:curPid(),live:true}}
+  return{id:'live',start:T.blockStart||now-e,end:now,parts:runParts(now),min:e/60000,taskId:T.taskId&&S.tasks[T.taskId]?T.taskId:null,projectId:curPid(),live:true}}
 const allSessions=()=>{const l=liveSession(),v=Object.values(S.sessions);return l?v.concat([l]):v};
-function logSession(start,end,ms){const T=S.timer;if(!start)start=end-ms;
-  put('sessions',{id:'s'+Math.round(start),start:Math.round(start),end:Math.round(end),min:Math.round(ms/600)/100,taskId:T.taskId&&S.tasks[T.taskId]?T.taskId:null,projectId:curPid()})}
+function logSession(start,end,ms){const T=S.timer;if(!start)start=end-ms;const parts=runParts(end).map(x=>[Math.round(x[0]),Math.round(Math.min(x[1],end))]);
+  put('sessions',{id:'s'+Math.round(start),start:Math.round(start),end:Math.round(end),min:Math.round(ms/600)/100,parts:parts.length?parts:undefined,taskId:T.taskId&&S.tasks[T.taskId]?T.taskId:null,projectId:curPid()})}
 function setTask(id){const T=S.timer,t=S.tasks[id];if(!t)return;T.taskId=id;T.projectId=t.projectId||'inbox';saveTimer()}
 function setMode(m){const T=S.timer;if(T.status!=='idle'){toast('Stop the timer before switching mode');return}T.mode=m;saveTimer();toast(m==='watch'?'Stopwatch: counts up, logs when you stop':'Pomodoro: counts down through your rhythm')}
 
