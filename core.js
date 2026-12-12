@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION='1.5.3';
+const APP_VERSION='1.5.4';
 /* ---------- helpers ---------- */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -243,7 +243,7 @@ function setupTray(){if(!desk||!desk.tray)return;desk.tray.set({icon:drawIcon(64
   menu:[{label:'Start / Pause',click:()=>tToggle()},{label:'Skip block',click:()=>tSkip()},{label:'Stop',click:()=>tStop()},{type:'separator'},{label:'Show window',click:()=>desk.window.show()}]}).catch(console.error)}
 function setupShortcut(){if(!desk||!desk.globalShortcut)return;desk.globalShortcut.register('Alt+Shift+P',()=>tToggle()).catch(console.error)}
 async function askDesk(name){if(!desk||!desk.permissions)return;try{deskPerm=await desk.permissions.request([name]);if(deskPerm[name]==='granted'){if(name==='menu-bar')setupTray();if(name==='shortcuts')setupShortcut();toast('Turned on')}else if(deskPerm[name]==='denied'){toast('Permission was refused. Use “Manage permissions” to change it.')}}catch(e){toast('That needs the window to be in front. Try again.')}renderSettings()}
-function placeWin(mini){if(!desk||!desk.window)return;desk.window.place(mini?(S.settings.miniStyle==='analog'?{anchor:'top_right',margin:24,width:380,height:440}:S.settings.miniStyle==='flip'?{anchor:'top_right',margin:24,width:480,height:340}:{anchor:'top_right',margin:24,width:520,height:270}):{anchor:'center',width:1200,height:800}).catch(()=>{})}
+function placeWin(mini){if(!desk||!desk.window)return;desk.window.place(mini?(S.settings.miniStyle==='analog'?{anchor:'top_right',margin:24,width:380,height:440}:S.settings.miniStyle==='flip'?{anchor:'top_right',margin:24,width:480,height:340}:S.settings.miniStyle==='simple'?{anchor:'top_right',margin:24,width:340,height:(typeof aMenu!=='undefined'&&aMenu)?620:190}:{anchor:'top_right',margin:24,width:520,height:270}):{anchor:'center',width:1200,height:800}).catch(()=>{})}
 
 /* ---------- toast ---------- */
 let tT;function toast(msg,act,fn){const el=$('#toast');el.innerHTML=`<span>${esc(msg)}</span>`+(act?`<button class="btn sm pri" id="tAct">${esc(act)}</button>`:'');el.hidden=false;

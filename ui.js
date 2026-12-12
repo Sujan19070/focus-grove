@@ -118,7 +118,7 @@ function renderClock(force){const T=S.timer,c=clockInfo(),run=T.status==='runnin
   $('#dock').classList.toggle('run',run);
   const ic=run?'pause':'play';const u=$('#dPP use');if(u.getAttribute('href')!=='#i-'+ic)u.setAttribute('href','#i-'+ic);
   const mt=$('#mTime');if(mt&&mt.textContent!==c.txt)mt.textContent=c.txt;
-  if(!$('#mini').hidden){if(S.settings.miniStyle==='analog')updAnalog(c,force);else if(S.settings.miniStyle==='flip')updFlip(c,false)}const mp=$('#mPlay use');if(mp&&mp.getAttribute('href')!=='#i-'+ic)mp.setAttribute('href','#i-'+ic);
+  if(!$('#mini').hidden){if(S.settings.miniStyle==='analog')updAnalog(c,force);else if(S.settings.miniStyle==='flip')updFlip(c,false);else if(S.settings.miniStyle==='simple')updSimple(c)}const mp=$('#mPlay use');if(mp&&mp.getAttribute('href')!=='#i-'+ic)mp.setAttribute('href','#i-'+ic);
   const title=run||T.status==='paused'?`${c.txt} · ${c.w?'Stopwatch':KIND[c.b.k].n}`:'Focus Grove';if(document.title!==title)document.title=title;
   if(force){const t=T.taskId&&S.tasks[T.taskId];$('#dName').innerHTML=`${esc(t?t.title:projOf(curPid()).name)}<small>${c.w?'Stopwatch':KIND[c.b.k].n}${T.status==='paused'?' · paused':''}</small>`}}
 let liveMin=-1;
@@ -210,7 +210,7 @@ function toggleFull(){try{if(document.fullscreenElement)document.exitFullscreen(
 /* ---------- mini timer ---------- */
 function openMini(){closeOv('tv');showOv('mini');placeWin(true);renderMini()}
 function closeMini(){closeOv('mini');placeWin(false)}
-function renderMini(){applyScene();if(S.settings.miniStyle==='analog')return renderAnalog();if(S.settings.miniStyle==='flip')return renderFlip();const m0=$('#mcard');m0.className='mcard';m0.style.removeProperty('--ac');const T=S.timer,a=G(),c=clockInfo(),td=today();const open=Object.values(S.tasks).filter(t=>isOpen(t)&&(t.due&&t.due<=td||t.id===T.taskId));
+function renderMini(){applyScene();$('#mini').classList.remove('mtop');if(S.settings.miniStyle==='analog')return renderAnalog();if(S.settings.miniStyle==='flip')return renderFlip();if(S.settings.miniStyle==='simple')return renderSimple();const m0=$('#mcard');m0.className='mcard';m0.style.removeProperty('--ac');const T=S.timer,a=G(),c=clockInfo(),td=today();const open=Object.values(S.tasks).filter(t=>isOpen(t)&&(t.due&&t.due<=td||t.id===T.taskId));
   const val=T.taskId&&S.tasks[T.taskId]?'t:'+T.taskId:'p:'+curPid();
   const kc=c.w?'f':c.b.k;
   $('#mcard').innerHTML=`<div class="mh"><svg viewBox="0 0 24 24" class="logo"><use href="#i-tomato"/></svg><span class="streak" title="Days of streak">${icon('flame')}${streak(a)}</span><span class="sp"></span><button class="ib" data-m="more" aria-label="Style and background" title="Style and background">${icon('dial')}</button><button class="ib" data-m="close" aria-label="Back to full app">${icon('x')}</button></div>${aMenu?miniMenu(c):''}
@@ -221,7 +221,7 @@ function renderMini(){applyScene();if(S.settings.miniStyle==='analog')return ren
 
 /* analog mini timer */
 let aMenu=false;
-const MSTYLES={digital:'Digital',analog:'Analog dial',flip:'Flip clock'};
+const MSTYLES={digital:'Digital',simple:'Simple digital',analog:'Analog dial',flip:'Flip clock'};
 function miniMenu(c){const T=S.timer;return `<div class="amenu">${T.status!=='idle'?`<button data-m="stop">${icon('stop')}Stop</button>`:''}${c.w?'':`<button data-m="skip">${icon('skip')}Skip to next block</button>`}<div class="amsep">Style</div>${Object.entries(MSTYLES).map(([k,l])=>`<button data-m="pick" data-v="${k}">${icon(S.settings.miniStyle===k?'tick':'dial')}${l}</button>`).join('')}<div class="amsep"></div><button data-m="bg">${icon('grid')}Change background</button><button data-m="tv">${icon('expand')}Open full timer</button><button data-m="stats">${icon('chart')}Reports</button><button data-m="settings">${icon('gear')}Settings</button></div>`}
 function nextBlockInfo(){const r=rhythm(),T=S.timer;return r.blocks[(T.idx+1)%r.blocks.length]}
 function analogCenter(c){if(c.w){const m=Math.floor(c.e/60000);return m?`${m}<small>min</small>`:`${Math.floor(c.e/1000)}<small>sec</small>`}
@@ -254,6 +254,19 @@ function flap(card,old){if(matchMedia('(prefers-reduced-motion: reduce)').matche
 function updFlip(c,force){const v=flipVals(c);for(const k of['L','R']){const el=$('#fd'+k);if(!el)return;if(el.textContent!==v[k]){const old=el.textContent;el.textContent=v[k];if(!force)flap($('#fc'+k),old)}}
   const sm=$('#fSm');const st=v.sm||(S.timer.status==='paused'?'Paused':'');if(sm.textContent!==st)sm.textContent=st;
   const u=$('#fPlay use'),ic=S.timer.status==='running'?'pause':'play';if(u&&u.getAttribute('href')!=='#i-'+ic)u.setAttribute('href','#i-'+ic)}
+/* simple digital mini timer */
+let simTall=null;
+function simpleTxt(c){const v=flipVals(c);return v.sm?`${+v.L}:${v.R}:${v.sm}`:`${v.L}:${v.R}`}
+function simpleLab(c){const T=S.timer,r=rhythm();return (T.status==='paused'?'Paused · ':'')+(c.w?'Stopwatch':`${KIND[c.b.k].n} · ${T.idx%r.blocks.length+1} of ${r.blocks.length}`)}
+function renderSimple(){const T=S.timer,c=clockInfo();
+  const m=$('#mcard');m.className='mcard simp'+(T.status==='paused'?' paused':'');m.style.setProperty('--ac',c.w?'#4cc2ff':KIND[c.b.k].c);
+  m.innerHTML=`<div class="slab" id="sLab">${esc(simpleLab(c))}</div><div class="stime" id="sTime">${simpleTxt(c)}</div><div class="sbar"><i id="sBar" style="width:${(c.prog*100).toFixed(2)}%"></i></div>
+  <div class="sctl"><button class="amore" data-m="close" aria-label="Back to full app" title="Back to full app">${icon('expand')}</button><button class="aplay" data-m="play" id="sPlay" aria-label="Start or pause">${icon(T.status==='running'?'pause':'play')}</button><button class="amore" data-m="more" aria-label="More options" title="More options">${icon('dots')}</button></div>${aMenu?miniMenu(c):''}`;
+  $('#mini').classList.toggle('mtop',aMenu);if(simTall!==aMenu){simTall=aMenu;placeWin(true)}}
+function updSimple(c){const el=$('#sTime');if(!el)return;const t=simpleTxt(c);if(el.textContent!==t)el.textContent=t;
+  const l=simpleLab(c),le=$('#sLab');if(le.textContent!==l)le.textContent=l;$('#sBar').style.width=(c.prog*100).toFixed(2)+'%';
+  $('#mcard').classList.toggle('paused',S.timer.status==='paused');
+  const u=$('#sPlay use'),ic=S.timer.status==='running'?'pause':'play';if(u&&u.getAttribute('href')!=='#i-'+ic)u.setAttribute('href','#i-'+ic)}
 function setMiniStyle(s){S.settings.miniStyle=s;aMenu=false;saveSettings();renderMini();placeWin(true)}
 $('#mini').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b){if(aMenu){aMenu=false;renderMini()}return}const mm=b.dataset.m;if(aMenu&&mm!=='more'){aMenu=false}switch(mm){case'pick':setMiniStyle(b.dataset.v);return;case'bg':placeWin(false);closeOv('mini');openSettings('look');return;case'more':aMenu=!aMenu;renderMini();return;case'stop':tStop();break;case'skip':tSkip();break;case'close':closeMini();break;case'play':tToggle();break;case'tv':placeWin(false);openTV();break;case'stats':placeWin(false);closeOv('mini');openStats('over');break;case'goals':placeWin(false);closeOv('mini');openStats('goals');break;case'settings':placeWin(false);closeOv('mini');openSettings();break}});
 $('#mini').addEventListener('change',e=>{if(e.target.id!=='mSel')return;const[k,id]=e.target.value.split(':');if(k==='t')setTask(id);else{S.timer.taskId=null;S.timer.projectId=id;saveTimer()}});
