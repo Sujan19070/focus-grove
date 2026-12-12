@@ -82,6 +82,7 @@ function applyDoc(d) {
   if (d.timer) S.timer = Object.assign({}, S.timer, d.timer);
   S.tasks = d.tasks || {}; S.projects = d.projects || {}; S.sessions = d.sessions || {}; S.dels = d.dels || {};
   ghQuiet = true; saveLocal(); ghQuiet = false; applyScene(); renderAll();
+  setTimeout(() => rollRepeats(true), 0);           // another device may have brought in an overdue repeating task
 }
 let ghQuiet = false;
 function ghDirty() { if (!ghActive() || ghQuiet) return; if (navigator.onLine === false && ghState.s !== 'offline') setGh('offline'); clearTimeout(ghTimer); const wait = Math.max(4000, 20000 - (Date.now() - ghLastPush)); ghTimer = setTimeout(ghSync, wait) }

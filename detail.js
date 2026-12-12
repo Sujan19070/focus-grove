@@ -56,21 +56,64 @@ function presetOf(r, due) {
   return 'custom';
 }
 
+/* ---------- a fresh copy every day it's due ----------
+   When a repeating task's date has passed without being finished, it is closed as "missed" (its focus
+   time stays in that day's stats) and a new copy appears on the next date it's due, today for a daily task.
+   Copies get the same id on every device (series + date), so syncing never makes duplicates. */
+const isOpen = t => !t.done && !t.skipped;
+const seriesOf = t => t.series || t.id;
+const occId = (sid, due) => (sid + '_' + due).replace(/[^\w-]/g, '');
+function nextOnOrAfter(r, from, day) { let k = stepOnce(r, from), g = 0; while (k < day && g++ < 5000) k = stepOnce(r, k); return k }
+function freshCopy(src, sid, due, r, left) {
+  return Object.assign(clone(src), { id: occId(sid, due), series: sid, due, done: false, doneAt: null, skipped: false, skippedAt: null, created: Date.now(), nextId: null, prevId: src.id, remindedOn: null,
+    subs: (src.subs || []).map(s => Object.assign({}, s, { done: false })), repeat: Object.assign({}, r, left !== null ? { left } : {}) });
+}
+let lastRoll = '';
+function rollRepeats(force) {
+  const td = today(); if (!force && lastRoll === td) return 0; lastRoll = td;
+  const groups = {};
+  for (const t of Object.values(S.tasks)) if (t.repeat || t.series) (groups[seriesOf(t)] = groups[seriesOf(t)] || []).push(t);
+  let made = 0;
+  for (const [sid, list] of Object.entries(groups)) {
+    const open = list.filter(isOpen);
+    if (!open.length || open.some(t => !t.due || t.due >= td)) continue;           // finished, or already has a current copy
+    const cur = open.filter(t => t.repeat && t.due).sort((a, b) => b.due.localeCompare(a.due))[0]; if (!cur) continue;
+    const r = cur.repeat, nx = nextOnOrAfter(r, cur.due, td);
+    const left = r.end && r.end.type === 'count' ? ((r.left ?? r.end.count) - 1) : null;
+    const ended = (left !== null && left <= 0) || (r.end && r.end.type === 'date' && r.end.date && nx > r.end.date);
+    const id = occId(sid, nx);
+    for (const t of open) if (t.due && t.due < td) put('tasks', Object.assign({}, t, { skipped: true, skippedAt: Date.now(), nextId: ended ? null : id }));
+    if (ended) continue;
+    if (!S.tasks[id]) { put('tasks', freshCopy(cur, sid, nx, r, left)); made++ }
+    if (nx === td) for (const s of Object.values(S.sessions)) if (open.some(t => t.id === s.taskId) && dkey(s.start) >= td) put('sessions', Object.assign({}, s, { taskId: id }));   // focus already logged today belongs to today's copy
+    if (S.timer.taskId === cur.id && S.timer.status === 'idle') { S.timer.taskId = id; saveTimer() }
+    if (U.edit === cur.id) U.edit = id;
+  }
+  if (made) toast(made === 1 ? 'Your repeating task is ready for today' : `${made} repeating tasks are ready for today`);
+  return made;
+}
+
 /* one place that completes / un-completes tasks, so repeats work everywhere (list, timer, report) */
 function setDone(id, done, quiet) {
   const t = S.tasks[id]; if (!t) return null;
   if (done) {
     if (t.done) return null;
+    if (t.skipped) {                                       // a missed one, finished after all
+      put('tasks', Object.assign({}, t, { done: true, doneAt: Date.now(), skipped: false, skippedAt: null }));
+      if (!quiet) { playSound('tap'); toast('Marked as done', 'Undo', () => put('tasks', Object.assign({}, S.tasks[id], { done: false, doneAt: null, skipped: true, skippedAt: Date.now() }))) }
+      return null;
+    }
     const nt = Object.assign({}, t, { done: true, doneAt: Date.now() }); let sp = null;
-    if (t.repeat && !t.nextId) {
+    const sid = seriesOf(t), hasLater = Object.values(S.tasks).some(x => x.id !== t.id && seriesOf(x) === sid && isOpen(x) && (x.due || '') > (t.due || ''));
+    if (t.repeat && !t.nextId && !hasLater) {
       const r = t.repeat, left = r.end && r.end.type === 'count' ? ((r.left ?? r.end.count) - 1) : null, nx = nextDue(r, t.due || today());
       const ok = !(left !== null && left <= 0) && !(r.end && r.end.type === 'date' && r.end.date && nx > r.end.date);
       if (ok) {
-        sp = Object.assign(clone(t), { id: 't' + uid(), due: nx, done: false, doneAt: null, created: Date.now(), nextId: null, prevId: t.id, remindedOn: null,
-          subs: (t.subs || []).map(s => Object.assign({}, s, { done: false })), repeat: Object.assign({}, r, left !== null ? { left } : {}) });
-        nt.nextId = sp.id;
+        sp = S.tasks[occId(sid, nx)] ? null : freshCopy(t, sid, nx, r, left);
+        nt.nextId = occId(sid, nx); if (!sp) sp = null;
       }
     }
+    if (!t.series) nt.series = sid;
     put('tasks', nt); if (sp) put('tasks', sp);
     if (sp && S.timer.taskId === id) { S.timer.taskId = sp.id; saveTimer() }
     if (U.edit === id && sp) U.edit = sp.id;
@@ -89,7 +132,7 @@ let remT = 0;
 function checkReminders() {
   if (Date.now() - remT < 20000) return; remT = Date.now();
   const td = today(), now = new Date(), hm = pad(now.getHours()) + ':' + pad(now.getMinutes());
-  for (const t of Object.values(S.tasks)) if (t.remind && !t.done && t.due && t.due <= td && t.remindedOn !== td && hm >= t.remind) {
+  for (const t of Object.values(S.tasks)) if (t.remind && isOpen(t) && t.due && t.due <= td && t.remindedOn !== td && hm >= t.remind) {
     put('tasks', Object.assign({}, t, { remindedOn: td })); notify(`Reminder: ${t.title}`);
   }
 }
@@ -122,17 +165,17 @@ function renderDetail() {
     <div class="dtags">${(t.tags || []).map(g => `<span class="tag">#${esc(g)}<button data-d="untag" data-v="${esc(g)}" aria-label="Remove tag">×</button></span>`).join('')}<input class="taginp" data-d="tag" placeholder="+ Tags" maxlength="30" aria-label="Add tag"></div>
     <div class="drows">
       <div class="drow"><span class="dl">${icon('timer')}Pomodoro</span><span class="dv"><span class="pomo"><button class="nb" data-d="est" data-v="-1" aria-label="Fewer">−</button><b>${icon('tomato')}${done} / ${t.est || 0}</b><button class="nb" data-d="est" data-v="1" aria-label="More">+</button></span><small>1 pomodoro = ${fl}m</small></span></div>
-      <div class="drow"><span class="dl">${icon('cal')}Due date</span><span class="dv"><input class="inp dd${t.due && t.due < today() && !t.done ? ' late' : ''}" type="date" value="${esc(t.due || '')}" data-d="due" aria-label="Due date">${t.due ? `<button class="x" data-d="nodue" aria-label="Clear due date">×</button>` : ''}</span></div>
+      <div class="drow"><span class="dl">${icon('cal')}Due date</span><span class="dv"><input class="inp dd${t.due && t.due < today() && isOpen(t) ? ' late' : ''}" type="date" value="${esc(t.due || '')}" data-d="due" aria-label="Due date">${t.due ? `<button class="x" data-d="nodue" aria-label="Clear due date">×</button>` : ''}</span></div>
       <div class="drow"><span class="dl">${icon('list')}Project</span><span class="dv"><select class="inp" data-d="proj" aria-label="Project">${projList().map(p => `<option value="${esc(p.id)}"${(t.projectId || 'inbox') === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></span></div>
       <div class="drow"><span class="dl">${icon('bell')}Reminder</span><span class="dv"><input class="inp" type="time" value="${esc(t.remind || '')}" data-d="remind" aria-label="Reminder time">${t.remind ? `<button class="x" data-d="noremind" aria-label="Clear reminder">×</button>` : '<small>None</small>'}</span></div>
       <div class="drow col"><div class="drow0"><span class="dl">${icon('repeat')}Repeat</span><span class="dv"><select class="inp" data-d="rep" aria-label="Repeat">${[['none', 'None'], ['daily', 'Every day'], ['weekdays', 'Every weekday (Mon–Fri)'], ['weekly', `Every week on ${WD[dowOf(due)]}`], ['d2', 'Every 2 days'], ['d10', 'Every 10 days'], ['monthly', `Every month on day ${kdate(due).getDate()}`], ['yearly', 'Every year'], ['custom', preset === 'custom' ? repeatLabel(r) : 'Custom…']].map(([v, l]) => `<option value="${v}"${preset === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></span></div>
-        ${r ? `<div class="rnext">${preset !== 'custom' && !repOpen ? `<button class="lnk" data-d="repopen">Customise</button> · ` : ''}Next task: ${esc(t.done ? (t.nextId && S.tasks[t.nextId] ? dueText(S.tasks[t.nextId].due) : 'none') : dueText(t.due))}${t.done ? '' : ` → then ${esc(dueText(nextDue(r, due)))}`}</div>` : ''}
+        ${r ? `<div class="rnext">${preset !== 'custom' && !repOpen ? `<button class="lnk" data-d="repopen">Customise</button> · ` : ''}${t.skipped ? `Missed. Today's copy: ${esc(t.nextId && S.tasks[t.nextId] ? dueText(S.tasks[t.nextId].due) : 'none')}` : `Next task: ${esc(t.done ? (t.nextId && S.tasks[t.nextId] ? dueText(S.tasks[t.nextId].due) : 'none') : dueText(t.due))}${t.done ? '' : ` → then ${esc(dueText(nextDue(r, due)))}`}`}</div>` : ''}
         ${repEditor}</div>
     </div>
     <div class="dsubs">${subs.map(s => `<div class="sub${s.done ? ' done' : ''}"><button class="chk sm${s.done ? ' on' : ''}" data-d="subdone" data-v="${esc(s.id)}" aria-label="Complete subtask">${s.done ? icon('tick') : ''}</button><span>${esc(s.title)}</span><button class="x" data-d="subdel" data-v="${esc(s.id)}" aria-label="Delete subtask">×</button></div>`).join('')}
       <label class="subadd">${icon('plus')}<input data-d="subadd" placeholder="Add a subtask…" maxlength="120"></label></div>
     <textarea class="dnote" data-d="note" placeholder="Add a note…" maxlength="4000">${esc(t.note || '')}</textarea>
-    <div class="dfoot"><button class="ib" data-d="close" aria-label="Close details" title="Close (Esc)">${icon('chevr')}</button><span>Created on ${esc(t.created ? fmtShort(dkey(t.created)) : '—')}${t.done && t.doneAt ? ` · done ${esc(fmtShort(dkey(t.doneAt)))}` : ''}</span>
+    <div class="dfoot"><button class="ib" data-d="close" aria-label="Close details" title="Close (Esc)">${icon('chevr')}</button><span>Created on ${esc(t.created ? fmtShort(dkey(t.created)) : '—')}${t.done && t.doneAt ? ` · done ${esc(fmtShort(dkey(t.doneAt)))}` : ''}${t.skipped ? ` · missed` : ''}</span>
       <span class="sp"></span><button class="ib" data-d="play" aria-label="Focus on this task" title="Focus on this task">${icon('timer')}</button><button class="ib" data-d="del" aria-label="Delete task" title="Delete task">${icon('trash')}</button></div>`;
 }
 function upd(patch) { const t = S.tasks[U.edit]; if (!t) return; S.tasks[t.id] = Object.assign({}, t, patch); put('tasks', S.tasks[t.id]) }

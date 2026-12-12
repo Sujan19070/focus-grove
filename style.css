@@ -438,3 +438,5 @@ kbd{font:600 12.5px var(--fm);background:#34343a;border:1px solid #45454d;border
 .impgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.impgrid div{background:var(--p1);border-radius:8px;padding:10px;font-size:14px}
 .impgrid b{font:500 24px var(--fn);color:var(--tom);display:block}.impgrid small{display:block;color:var(--mut);font-size:12px}
 @media(max-width:600px){.impgrid{grid-template-columns:minmax(0,1fr)}}
+
+.task.missed .tn{text-decoration:none;color:var(--mut)}.task.done.missed .chk{background:none;border:2px dashed #8a6a5a}.task.done.missed .chk:hover{border-color:var(--leaf)}.task.missed .due{color:#c98a6b}

@@ -26,7 +26,7 @@ function inList(t,l){const td=today();switch(l){
 function doneIn(t,l){const td=today(),k=t.doneAt?dkey(t.doneAt):'';switch(l){
   case'today':return k===td;case'week':return k>=weekStart(td);case'tomorrow':case'planned':return false;
   case'inbox':return(t.projectId||'inbox')==='inbox';default:return t.projectId===l}}
-function listStats(l){const a=G();let min=0,n=0;for(const t of Object.values(S.tasks)){if(l==='done'?!t.done:(t.done||!inList(t,l)))continue;n++;if(!t.done)min+=Math.max((t.est||0)-(a.tn[t.id]||0),0)*focusLen(t.projectId)}return{min,n}}
+function listStats(l){const a=G();let min=0,n=0;for(const t of Object.values(S.tasks)){if(l==='done'?!(t.done||t.skipped):(!isOpen(t)||!inList(t,l)))continue;n++;if(isOpen(t))min+=Math.max((t.est||0)-(a.tn[t.id]||0),0)*focusLen(t.projectId)}return{min,n}}
 
 /* ---------- render loop ---------- */
 let rq=false,rqLiveOnly=true;
@@ -72,30 +72,30 @@ $('#addF').addEventListener('submit',e=>{e.preventDefault();const v=$('#addIn').
   $('#addIn').value='';if(U.q){U.q='';$('#q').value=''}
   if(l==='done'){U.list=due?'today':'inbox';renderAll()}});
 
-function dueLabel(t){const td=today();if(t.done)return t.doneAt?(dkey(t.doneAt)===td?'Today':fmtShort(dkey(t.doneAt))):'';if(!t.due)return'';return t.due===td?'Today':t.due===addDays(td,1)?'Tomorrow':t.due===addDays(td,-1)?'Yesterday':fmtShort(t.due)}
-function taskRow(t,a){const n=a.tn[t.id]||0,p=projOf(t.projectId),late=!t.done&&t.due&&t.due<today();
+function dueLabel(t){const td=today();if(t.skipped)return 'Missed · '+(t.due?fmtShort(t.due):'');if(t.done)return t.doneAt?(dkey(t.doneAt)===td?'Today':fmtShort(dkey(t.doneAt))):'';if(!t.due)return'';return t.due===td?'Today':t.due===addDays(td,1)?'Tomorrow':t.due===addDays(td,-1)?'Yesterday':fmtShort(t.due)}
+function taskRow(t,a){const n=a.tn[t.id]||0,p=projOf(t.projectId),late=isOpen(t)&&t.due&&t.due<today();
   const tom=t.est?`<span>${icon('tomato')}${n}/${t.est}</span>`:(n?`<span>${icon('tomato')}${n}</span>`:'');
   const showP=U.q||DATE_LISTS.includes(U.list),subs=t.subs||[],pc=[null,'#4a8af5','#e0a030','#e8553e'][t.prio|0];
-  return `<div class="task${t.done?' done':''}${S.timer.taskId===t.id?' cur':''}${U.edit===t.id?' sel':''}" data-id="${esc(t.id)}"${pc?` style="--pc:${pc}"`:''}><button class="chk" data-a="done" aria-label="${t.done?'Mark as not done':'Complete task'}">${t.done?icon('tick'):''}</button>${t.done?'':`<button class="playb" data-a="play" aria-label="Start focus on this task">${icon('play')}</button>`}<div class="tt" data-a="edit" role="button" tabindex="0"><div class="tn">${t.repeat?`<span class="rpt" title="${esc(repeatLabel(t.repeat))}">${icon('repeat')}</span>`:''}${esc(t.title)}</div><div class="tm">${tom}${showP?`<span class="pj"><i style="background:${esc(p.color)}"></i>${esc(p.name)}</span>`:''}${a.tmin[t.id]?`<span class="pj">${fmtHM(a.tmin[t.id])}</span>`:''}${subs.length?`<span class="pj">${icon('check')}${subs.filter(s=>s.done).length}/${subs.length}</span>`:''}${t.remind&&!t.done?`<span class="pj">${icon('bell')}${esc(t.remind)}</span>`:''}${(t.tags||[]).map(g=>`<span class="pj tg">#${esc(g)}</span>`).join('')}${t.note?`<span class="pj">${icon('edit')}note</span>`:''}</div></div>${pc?`<span class="pflag" style="color:${pc}">${icon('flag')}</span>`:''}<span class="due${late?' late':''}">${esc(dueLabel(t))}</span></div>`}
+  return `<div class="task${t.done||t.skipped?' done':''}${t.skipped?' missed':''}${S.timer.taskId===t.id?' cur':''}${U.edit===t.id?' sel':''}" data-id="${esc(t.id)}"${pc?` style="--pc:${pc}"`:''}><button class="chk" data-a="done" aria-label="${t.done?'Mark as not done':t.skipped?'Missed: mark as done':'Complete task'}" title="${t.skipped?'Missed. Tick if you did it after all':''}">${t.done?icon('tick'):''}</button>${!isOpen(t)?'':`<button class="playb" data-a="play" aria-label="Start focus on this task">${icon('play')}</button>`}<div class="tt" data-a="edit" role="button" tabindex="0"><div class="tn">${t.repeat?`<span class="rpt" title="${esc(repeatLabel(t.repeat))}">${icon('repeat')}</span>`:''}${esc(t.title)}</div><div class="tm">${tom}${showP?`<span class="pj"><i style="background:${esc(p.color)}"></i>${esc(p.name)}</span>`:''}${a.tmin[t.id]?`<span class="pj">${fmtHM(a.tmin[t.id])}</span>`:''}${subs.length?`<span class="pj">${icon('check')}${subs.filter(s=>s.done).length}/${subs.length}</span>`:''}${t.remind&&!t.done?`<span class="pj">${icon('bell')}${esc(t.remind)}</span>`:''}${(t.tags||[]).map(g=>`<span class="pj tg">#${esc(g)}</span>`).join('')}${t.note?`<span class="pj">${icon('edit')}note</span>`:''}</div></div>${pc?`<span class="pflag" style="color:${pc}">${icon('flag')}</span>`:''}<span class="due${late?' late':''}">${esc(dueLabel(t))}</span></div>`}
 function renderMain(){
   const l=U.list,td=today(),a=G();const name=U.q?`Search: “${U.q}”`:listName(l);
   $('#lTitle').textContent=name;$('#addIn').placeholder=`Add a task to “${DATE_LISTS.includes(l)?'Tasks':listName(l)}”, press Enter to save`;
   let open,done;const all=Object.values(S.tasks);
-  if(U.q){const q=U.q.toLowerCase();const f=all.filter(t=>q.startsWith('#')?(t.tags||[]).some(g=>g.toLowerCase()===q.slice(1)):(t.title||'').toLowerCase().includes(q)||(t.note||'').toLowerCase().includes(q)||(t.tags||[]).some(g=>g.toLowerCase().includes(q)));open=f.filter(t=>!t.done);done=f.filter(t=>t.done)}
-  else if(l==='done'){open=[];done=all.filter(t=>t.done)}
-  else{open=all.filter(t=>!t.done&&inList(t,l));done=all.filter(t=>t.done&&doneIn(t,l))}
-  open.sort((x,y)=>(x.due||'9999').localeCompare(y.due||'9999')||((y.prio|0)-(x.prio|0))||(x.created||0)-(y.created||0));done.sort((x,y)=>(y.doneAt||0)-(x.doneAt||0));
+  if(U.q){const q=U.q.toLowerCase();const f=all.filter(t=>q.startsWith('#')?(t.tags||[]).some(g=>g.toLowerCase()===q.slice(1)):(t.title||'').toLowerCase().includes(q)||(t.note||'').toLowerCase().includes(q)||(t.tags||[]).some(g=>g.toLowerCase().includes(q)));open=f.filter(isOpen);done=f.filter(t=>!isOpen(t))}
+  else if(l==='done'){open=[];done=all.filter(t=>t.done||t.skipped)}
+  else{open=all.filter(t=>isOpen(t)&&inList(t,l));done=all.filter(t=>t.done&&doneIn(t,l))}
+  open.sort((x,y)=>(x.due||'9999').localeCompare(y.due||'9999')||((y.prio|0)-(x.prio|0))||(x.created||0)-(y.created||0));done.sort((x,y)=>(y.doneAt||y.skippedAt||0)-(x.doneAt||x.skippedAt||0));
   const est=open.reduce((s,t)=>s+Math.max((t.est||0)-(a.tn[t.id]||0),0)*focusLen(t.projectId),0);
   const scope=new Set([...open,...done].map(t=>t.id));let el=0;
   if(['today','week','tomorrow','planned','done'].includes(l)&&!U.q)el=a.min[td]||0;else for(const s of allSessions())if(s.taskId&&scope.has(s.taskId)&&dkey(s.start)===td)el+=s.min;
-  $('#strip').innerHTML=`<div><div class="big">${bigHM(est)}</div><span>Estimated Time</span></div><div><div class="big">${open.length}</div><span>Tasks to be Completed</span></div><div><div class="big">${bigHM(el)}</div><span>Elapsed Time${l==='today'||DATE_LISTS.includes(l)?' Today':''}</span></div><div><div class="big">${done.length}</div><span>Completed Tasks</span></div>`;
+  $('#strip').innerHTML=`<div><div class="big">${bigHM(est)}</div><span>Estimated Time</span></div><div><div class="big">${open.length}</div><span>Tasks to be Completed</span></div><div><div class="big">${bigHM(el)}</div><span>Elapsed Time${l==='today'||DATE_LISTS.includes(l)?' Today':''}</span></div><div><div class="big">${done.filter(t=>t.done).length}</div><span>Completed Tasks${done.some(t=>t.skipped)?` · ${done.filter(t=>t.skipped).length} missed`:''}</span></div>`;
   let h='';
   if(l!=='done'||U.q){h+=`<div class="sec">Tasks <small>· ${fmtHM(est)}</small></div>`;
     h+=open.length?open.map(t=>taskRow(t,a)).join(''):`<div class="empty">${icon('tomato')}${U.q?'No open tasks match.':'Nothing here yet. Add a task above, or just press the play button below to focus.'}</div>`;
     if(done.length){h+=`<button class="toggle-done" data-a="tdone">${U.showDone?'Hide':'Show'} Completed Tasks ${icon(U.showDone?'chevd':'chevr')}</button>`;
       if(U.showDone)h+=`<div class="sec">Completed <small>· ${done.length}</small></div>`+done.map(t=>taskRow(t,a)).join('')}}
   else{if(!done.length)h=`<div class="empty">${icon('check')}Completed tasks show up here.</div>`;
-    else{let last='';for(const t of done){const k=t.doneAt?dkey(t.doneAt):'';if(k!==last){h+=`<div class="sec" style="margin-top:14px">${k===td?'Today':k?fmtShort(k)+' '+k.slice(0,4):'Earlier'}</div>`;last=k}h+=taskRow(t,a)}}}
+    else{let last='';for(const t of done){const k=(t.doneAt||t.skippedAt)?dkey(t.doneAt||t.skippedAt):'';if(k!==last){h+=`<div class="sec" style="margin-top:14px">${k===td?'Today':k?fmtShort(k)+' '+k.slice(0,4):'Earlier'}</div>`;last=k}h+=taskRow(t,a)}}}
   $('#lists').innerHTML=h}
 $('#lists').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
   if(a==='tdone'){U.showDone=!U.showDone;renderMain();return}
@@ -122,7 +122,7 @@ function renderClock(force){const T=S.timer,c=clockInfo(),run=T.status==='runnin
   const title=run||T.status==='paused'?`${c.txt} · ${c.w?'Stopwatch':KIND[c.b.k].n}`:'Focus Grove';if(document.title!==title)document.title=title;
   if(force){const t=T.taskId&&S.tasks[T.taskId];$('#dName').innerHTML=`${esc(t?t.title:projOf(curPid()).name)}<small>${c.w?'Stopwatch':KIND[c.b.k].n}${T.status==='paused'?' · paused':''}</small>`}}
 let liveMin=-1;
-function tick(){checkReminders();const T=S.timer;if(T.status==='running'&&T.mode==='pomo'&&remaining()<=0)complete();if(T.status==='running'){const lm=Math.floor(elapsed()/60000);if(lm!==liveMin){liveMin=lm;renderAll(true)}}renderClock(false);musicSync()}
+function tick(){checkReminders();if(lastRoll!==today())rollRepeats();const T=S.timer;if(T.status==='running'&&T.mode==='pomo'&&remaining()<=0)complete();if(T.status==='running'){const lm=Math.floor(elapsed()/60000);if(lm!==liveMin){liveMin=lm;renderAll(true)}}renderClock(false);musicSync()}
 
 /* ---------- scenes ---------- */
 function rng(seed){let r=seed;return()=>(r=(r*16807)%2147483647)/2147483647}
@@ -188,7 +188,7 @@ function syncPop(){const p=$('#noisePop');if(!p.firstChild){renderPop();return}c
   $$('.opt',p).forEach(o=>o.classList.toggle('on',o.dataset.v===m.type));const sl=$('[data-t=nvol]',p);if(sl&&document.activeElement!==sl)sl.value=m.vol;
   const ms=$('[data-t=mute]',p);if(ms)ms.classList.toggle('on',!S.settings.sound.on)}
 function renderPop(){const m=S.settings.music;$('#noisePop').innerHTML=`<div class="lab">BACKGROUND SOUND</div>`+Object.entries(MUSIC).map(([k,v])=>`<button class="opt${m.type===k?' on':''}" data-t="nz" data-v="${k}">${v}${k==='files'?`<small>${mFiles.length?mFiles.length+' files':'choose in Settings'}</small>`:''}</button>`).join('')+`<div class="lab">VOLUME</div><div style="display:flex;padding:0 8px 6px"><input type="range" min="0" max="1" step="0.01" value="${m.vol}" data-t="nvol" aria-label="Volume" style="max-width:none"></div><button class="opt${S.settings.sound.on?'':' on'}" data-t="mute">${icon(S.settings.sound.on?'vol':'mute')}${S.settings.sound.on?'Mute all sound':'Sound is muted. Tap to unmute'}</button><div class="d" style="padding:0 8px 4px">Plays while the timer runs (${m.when==='both'?'focus and breaks':'focus only'}).</div>`}
-function renderTVSide(){const a=G(),td=today();const open=Object.values(S.tasks).filter(t=>!t.done).sort((x,y)=>((x.due&&x.due<=td)?0:1)-((y.due&&y.due<=td)?0:1)||(x.due||'9999').localeCompare(y.due||'9999'));
+function renderTVSide(){const a=G(),td=today();const open=Object.values(S.tasks).filter(isOpen).sort((x,y)=>((x.due&&x.due<=td)?0:1)-((y.due&&y.due<=td)?0:1)||(x.due||'9999').localeCompare(y.due||'9999'));
   $('#tvSide').innerHTML=`<h3>Pick a task<span class="sp"></span><button class="ib" data-t="side" aria-label="Close">${icon('x')}</button></h3>`+(open.length?open.slice(0,60).map(t=>`<button class="pick${S.timer.taskId===t.id?' on':''}" data-t="pick" data-id="${esc(t.id)}"><span class="pj"><i style="background:${esc(projOf(t.projectId).color)}"></i></span><span class="tn">${esc(t.title)}</span><small style="color:var(--tom)">${a.tn[t.id]||0}${t.est?'/'+t.est:''}</small></button>`).join(''):`<p class="d">No open tasks. Add them in the task list.</p>`)+
   `<div class="lab">OR FOCUS ON A PROJECT</div>`+projList().map(p=>`<button class="pick${!S.timer.taskId&&curPid()===p.id?' on':''}" data-t="pproj" data-id="${esc(p.id)}"><span class="pj"><i style="background:${esc(p.color)}"></i></span><span class="tn">${esc(p.name)}</span></button>`).join('')}
 $('#tv').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b){if(U.pop&&!e.target.closest('#noisePop')){U.pop=false;renderTV()}return}const a=b.dataset.t,T=S.timer;
@@ -210,7 +210,7 @@ function toggleFull(){try{if(document.fullscreenElement)document.exitFullscreen(
 /* ---------- mini timer ---------- */
 function openMini(){closeOv('tv');showOv('mini');placeWin(true);renderMini()}
 function closeMini(){closeOv('mini');placeWin(false)}
-function renderMini(){applyScene();if(S.settings.miniStyle==='analog')return renderAnalog();if(S.settings.miniStyle==='flip')return renderFlip();const m0=$('#mcard');m0.className='mcard';m0.style.removeProperty('--ac');const T=S.timer,a=G(),c=clockInfo(),td=today();const open=Object.values(S.tasks).filter(t=>!t.done&&(t.due&&t.due<=td||t.id===T.taskId));
+function renderMini(){applyScene();if(S.settings.miniStyle==='analog')return renderAnalog();if(S.settings.miniStyle==='flip')return renderFlip();const m0=$('#mcard');m0.className='mcard';m0.style.removeProperty('--ac');const T=S.timer,a=G(),c=clockInfo(),td=today();const open=Object.values(S.tasks).filter(t=>isOpen(t)&&(t.due&&t.due<=td||t.id===T.taskId));
   const val=T.taskId&&S.tasks[T.taskId]?'t:'+T.taskId:'p:'+curPid();
   const kc=c.w?'f':c.b.k;
   $('#mcard').innerHTML=`<div class="mh"><svg viewBox="0 0 24 24" class="logo"><use href="#i-tomato"/></svg><span class="streak" title="Days of streak">${icon('flame')}${streak(a)}</span><span class="sp"></span><button class="ib" data-m="more" aria-label="Style and background" title="Style and background">${icon('dial')}</button><button class="ib" data-m="close" aria-label="Back to full app">${icon('x')}</button></div>${aMenu?miniMenu(c):''}
