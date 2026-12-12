@@ -86,7 +86,7 @@ function rollRepeats(force) {
     if (ended) continue;
     if (!S.tasks[id]) { put('tasks', freshCopy(cur, sid, nx, r, left)); made++ }
     if (nx === td) for (const s of Object.values(S.sessions)) if (open.some(t => t.id === s.taskId) && dkey(s.start) >= td) put('sessions', Object.assign({}, s, { taskId: id }));   // focus already logged today belongs to today's copy
-    if (S.timer.taskId === cur.id && S.timer.status === 'idle') { S.timer.taskId = id; saveTimer() }
+    if (open.some(t => t.id === S.timer.taskId)) { S.timer.taskId = id; S.timer.projectId = cur.projectId || 'inbox'; saveTimer() }   // the timer follows to today's copy, even if paused
     if (U.edit === cur.id) U.edit = id;
   }
   if (made) toast(made === 1 ? 'Your repeating task is ready for today' : `${made} repeating tasks are ready for today`);

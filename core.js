@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION='1.5.1';
+const APP_VERSION='1.5.2';
 /* ---------- helpers ---------- */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];

@@ -1,6 +1,6 @@
 // Keeps Focus Grove working offline when installed from GitHub Pages.
 // Online: always loads the newest files (and refreshes the saved copy). Offline: uses the saved copy.
-const CACHE = 'focus-grove-v4';
+const CACHE = 'focus-grove-v5';
 const SHELL = ['./', './index.html', './style.css', './core.js', './sync.js', './ui.js', './detail.js', './stats.js', './importer.js', './settings.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())) });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())) });
